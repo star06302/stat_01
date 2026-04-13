@@ -1,0 +1,540 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+.dash{padding:20px 0 40px}
+.header{text-align:center;margin-bottom:24px}
+.header h1{font-size:22px;font-weight:500;color:var(--color-text-primary);margin-bottom:4px}
+.header p{font-size:13px;color:var(--color-text-secondary)}
+.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:24px}
+.tab{padding:8px 16px;border-radius:20px;border:1.5px solid var(--color-border-secondary);background:var(--color-background-primary);cursor:pointer;font-size:13px;font-weight:500;color:var(--color-text-secondary);transition:all .18s}
+.tab:hover{background:var(--color-background-secondary);color:var(--color-text-primary)}
+.tab.active{background:#f0e6ff;border-color:#9b7fe8;color:#5b3fa8}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:16px;padding:20px}
+.chart-wrap{position:relative;width:100%;height:260px;margin-bottom:16px}
+.controls{display:grid;gap:12px}
+.ctrl-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ctrl{display:flex;flex-direction:column;gap:6px}
+.ctrl label{font-size:12px;color:var(--color-text-secondary);font-weight:500;display:flex;justify-content:space-between}
+.ctrl label span{font-weight:500;color:var(--color-text-primary);background:#f0e6ff;color:#5b3fa8;padding:1px 7px;border-radius:10px;font-size:11px}
+input[type=range]{width:100%;accent-color:#9b7fe8}
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.stat-card{background:#f9f5ff;border-radius:10px;padding:10px;text-align:center}
+.stat-card .sval{font-size:18px;font-weight:500;color:#5b3fa8}
+.stat-card .slbl{font-size:11px;color:#9b7fe8;margin-top:2px}
+.pval-box{margin-top:14px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:12px;display:flex;align-items:center;gap:10px}
+.pval-box.warn{background:#fff7ed;border-color:#fdba74}
+.pval-icon{font-size:20px;flex-shrink:0}
+.pval-text{font-size:13px;color:var(--color-text-primary)}
+.pval-text strong{display:block;font-size:16px;font-weight:500;color:#166534;margin-bottom:1px}
+.pval-box.warn .pval-text strong{color:#92400e}
+.pill-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.pill{padding:4px 10px;border-radius:12px;font-size:11px;font-weight:500;background:#e9d5ff;color:#5b3fa8}
+.tail-toggle{display:flex;gap:8px;margin-bottom:12px}
+.tail-btn{flex:1;padding:6px;border-radius:10px;border:1.5px solid var(--color-border-secondary);background:var(--color-background-primary);cursor:pointer;font-size:12px;font-weight:500;color:var(--color-text-secondary);transition:all .15s}
+.tail-btn.active{background:#f0e6ff;border-color:#9b7fe8;color:#5b3fa8}
+.section-title{font-size:13px;font-weight:500;color:var(--color-text-secondary);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.emoji-icon{font-size:16px}
+</style>
+
+<div class="dash">
+  <div class="header">
+    <h1>통계 분포 탐험대 ✦</h1>
+    <p>파라미터를 조절하며 분포의 모양이 어떻게 바뀌는지 관찰해 보세요</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('normal')">정규분포</button>
+    <button class="tab" onclick="switchTab('t')">t 분포</button>
+    <button class="tab" onclick="switchTab('f')">F 분포</button>
+    <button class="tab" onclick="switchTab('chi2')">카이제곱 분포</button>
+    <button class="tab" onclick="switchTab('binom')">이항분포</button>
+  </div>
+
+  <div id="panel-normal" class="panel active">
+    <div class="card">
+      <div class="section-title"><span class="emoji-icon">🔔</span> 정규분포 N(μ, σ²)</div>
+      <div class="chart-wrap"><canvas id="c-normal" role="img" aria-label="정규분포 곡선"></canvas></div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <div class="ctrl">
+            <label>평균 (μ) <span id="lbl-mu">0</span></label>
+            <input type="range" id="sl-mu" min="-3" max="3" value="0" step="0.1" oninput="updateNormal()">
+          </div>
+          <div class="ctrl">
+            <label>표준편차 (σ) <span id="lbl-sigma">1.0</span></label>
+            <input type="range" id="sl-sigma" min="0.3" max="3" value="1" step="0.1" oninput="updateNormal()">
+          </div>
+        </div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="sval" id="n-mean">0</div><div class="slbl">평균 (μ)</div></div>
+        <div class="stat-card"><div class="sval" id="n-var">1.00</div><div class="slbl">분산 (σ²)</div></div>
+        <div class="stat-card"><div class="sval" id="n-std">1.00</div><div class="slbl">표준편차 (σ)</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel-t" class="panel">
+    <div class="card">
+      <div class="section-title"><span class="emoji-icon">🐱</span> t 분포 — t 검정용</div>
+      <div class="tail-toggle">
+        <button class="tail-btn active" id="t-tail-1" onclick="setTTail(1)">단측 검정</button>
+        <button class="tail-btn" id="t-tail-2" onclick="setTTail(2)">양측 검정</button>
+      </div>
+      <div class="chart-wrap"><canvas id="c-t" role="img" aria-label="t 분포 곡선"></canvas></div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <div class="ctrl">
+            <label>자유도 (df) <span id="lbl-tdf">10</span></label>
+            <input type="range" id="sl-tdf" min="1" max="60" value="10" step="1" oninput="updateT()">
+          </div>
+          <div class="ctrl">
+            <label>t 통계량 <span id="lbl-tstat">2.0</span></label>
+            <input type="range" id="sl-tstat" min="-5" max="5" value="2" step="0.1" oninput="updateT()">
+          </div>
+        </div>
+      </div>
+      <div id="t-pval-box" class="pval-box">
+        <div class="pval-icon">🎯</div>
+        <div class="pval-text"><strong id="t-pval">p = 0.074</strong><span id="t-interp">유의수준 0.05에서 귀무가설 기각 불가</span></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="sval" id="t-mean">0</div><div class="slbl">평균</div></div>
+        <div class="stat-card"><div class="sval" id="t-var">—</div><div class="slbl">분산 (df/(df-2))</div></div>
+        <div class="stat-card"><div class="sval" id="t-crit">2.228</div><div class="slbl">임계값 (α=0.05)</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel-f" class="panel">
+    <div class="card">
+      <div class="section-title"><span class="emoji-icon">📊</span> F 분포 — 분산분석용</div>
+      <div class="chart-wrap"><canvas id="c-f" role="img" aria-label="F 분포 곡선"></canvas></div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <div class="ctrl">
+            <label>분자 자유도 (d₁) <span id="lbl-fd1">5</span></label>
+            <input type="range" id="sl-fd1" min="1" max="30" value="5" step="1" oninput="updateF()">
+          </div>
+          <div class="ctrl">
+            <label>분모 자유도 (d₂) <span id="lbl-fd2">20</span></label>
+            <input type="range" id="sl-fd2" min="2" max="60" value="20" step="1" oninput="updateF()">
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>F 통계량 <span id="lbl-fstat">2.0</span></label>
+          <input type="range" id="sl-fstat" min="0.1" max="8" value="2" step="0.1" oninput="updateF()">
+        </div>
+      </div>
+      <div id="f-pval-box" class="pval-box">
+        <div class="pval-icon">🎯</div>
+        <div class="pval-text"><strong id="f-pval">p = 0.137</strong><span id="f-interp">유의수준 0.05에서 귀무가설 기각 불가</span></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="sval" id="f-mode">—</div><div class="slbl">최빈값 (mode)</div></div>
+        <div class="stat-card"><div class="sval" id="f-mean">—</div><div class="slbl">평균 (d₂/(d₂-2))</div></div>
+        <div class="stat-card"><div class="sval" id="f-crit">—</div><div class="slbl">임계값 (α=0.05)</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel-chi2" class="panel">
+    <div class="card">
+      <div class="section-title"><span class="emoji-icon">🔬</span> 카이제곱 분포 χ²</div>
+      <div class="chart-wrap"><canvas id="c-chi2" role="img" aria-label="카이제곱 분포 곡선"></canvas></div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <div class="ctrl">
+            <label>자유도 (k) <span id="lbl-k">5</span></label>
+            <input type="range" id="sl-k" min="1" max="30" value="5" step="1" oninput="updateChi2()">
+          </div>
+          <div class="ctrl">
+            <label>χ² 통계량 <span id="lbl-chi2stat">7.0</span></label>
+            <input type="range" id="sl-chi2stat" min="0.1" max="40" value="7" step="0.1" oninput="updateChi2()">
+          </div>
+        </div>
+      </div>
+      <div id="chi2-pval-box" class="pval-box">
+        <div class="pval-icon">🎯</div>
+        <div class="pval-text"><strong id="chi2-pval">p = 0.221</strong><span id="chi2-interp">유의수준 0.05에서 귀무가설 기각 불가</span></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="sval" id="chi2-mean">5</div><div class="slbl">평균 (k)</div></div>
+        <div class="stat-card"><div class="sval" id="chi2-var">10</div><div class="slbl">분산 (2k)</div></div>
+        <div class="stat-card"><div class="sval" id="chi2-crit">11.07</div><div class="slbl">임계값 (α=0.05)</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel-binom" class="panel">
+    <div class="card">
+      <div class="section-title"><span class="emoji-icon">🎲</span> 이항분포 B(n, p)</div>
+      <div class="chart-wrap"><canvas id="c-binom" role="img" aria-label="이항분포 막대 그래프"></canvas></div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <div class="ctrl">
+            <label>시행 횟수 (n) <span id="lbl-bn">20</span></label>
+            <input type="range" id="sl-bn" min="5" max="50" value="20" step="1" oninput="updateBinom()">
+          </div>
+          <div class="ctrl">
+            <label>성공 확률 (p) <span id="lbl-bp">0.40</span></label>
+            <input type="range" id="sl-bp" min="0.05" max="0.95" value="0.4" step="0.05" oninput="updateBinom()">
+          </div>
+        </div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="sval" id="b-mean">8.0</div><div class="slbl">평균 (np)</div></div>
+        <div class="stat-card"><div class="sval" id="b-var">4.80</div><div class="slbl">분산 (np(1-p))</div></div>
+        <div class="stat-card"><div class="sval" id="b-std">2.19</div><div class="slbl">표준편차</div></div>
+      </div>
+      <div class="pill-row">
+        <div class="pill" id="b-mode">최빈값: 8</div>
+        <div class="pill" id="b-skew">왜도: 0.10</div>
+        <div class="pill" id="b-info">정규분포 근사 가능 ✓</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const PURPLE = '#9b7fe8';
+const PURPLE_FILL = 'rgba(155,127,232,0.18)';
+const PINK = '#f472b6';
+const PINK_FILL = 'rgba(244,114,182,0.25)';
+const TEAL = '#2dd4bf';
+const AMBER = '#f59e0b';
+
+let charts = {};
+let tTails = 1;
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((b,i)=>{
+    b.classList.toggle('active', ['normal','t','f','chi2','binom'][i]===name);
+  });
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  setTimeout(()=>{
+    if(name==='normal') updateNormal();
+    if(name==='t') updateT();
+    if(name==='f') updateF();
+    if(name==='chi2') updateChi2();
+    if(name==='binom') updateBinom();
+  },10);
+}
+
+function makeChart(id, type, labels, data, fillColor, borderColor, extra={}) {
+  const ctx = document.getElementById(id);
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart(ctx, {
+    type,
+    data: {
+      labels,
+      datasets:[{
+        label:'확률밀도',
+        data,
+        borderColor: borderColor||PURPLE,
+        backgroundColor: fillColor||PURPLE_FILL,
+        fill: type==='line' ? true : undefined,
+        pointRadius:0,
+        borderWidth:2.5,
+        tension:0.4,
+        ...extra
+      }]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      animation:{duration:250},
+      plugins:{legend:{display:false},tooltip:{
+        callbacks:{label:c=>`  ${c.parsed.y.toFixed(4)}`}
+      }},
+      scales:{
+        x:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{maxTicksLimit:8,font:{size:11}}},
+        y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:11},callback:v=>v.toFixed(2)},beginAtZero:true}
+      },
+      ...extra.opts
+    }
+  });
+}
+
+function normalPDF(x,mu,sigma){
+  return Math.exp(-0.5*((x-mu)/sigma)**2)/(sigma*Math.sqrt(2*Math.PI));
+}
+function updateNormal(){
+  const mu=+document.getElementById('sl-mu').value;
+  const sigma=+document.getElementById('sl-sigma').value;
+  document.getElementById('lbl-mu').textContent=mu.toFixed(1);
+  document.getElementById('lbl-sigma').textContent=sigma.toFixed(1);
+  document.getElementById('n-mean').textContent=mu.toFixed(1);
+  document.getElementById('n-var').textContent=(sigma**2).toFixed(2);
+  document.getElementById('n-std').textContent=sigma.toFixed(2);
+  const xs=[],ys=[];
+  for(let x=mu-4*sigma;x<=mu+4*sigma;x+=8*sigma/200){
+    xs.push(x.toFixed(2));ys.push(normalPDF(x,mu,sigma));
+  }
+  makeChart('c-normal','line',xs,ys,PURPLE_FILL,PURPLE);
+}
+
+function gammafn(n){
+  if(n===0.5)return Math.sqrt(Math.PI);
+  if(n===1)return 1;
+  if(n<0.5){
+    return Math.PI/(Math.sin(Math.PI*n)*gammafn(1-n));
+  }
+  let x=n-1,t=x+7.5;
+  const g=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  let sum=g[0];
+  for(let i=1;i<9;i++)sum+=g[i]/(x+i);
+  return Math.sqrt(2*Math.PI)*Math.pow(t,x+0.5)*Math.exp(-t)*sum;
+}
+function betafn(a,b){return gammafn(a)*gammafn(b)/gammafn(a+b);}
+function tPDF(t,df){
+  return Math.pow(1+t*t/df,-(df+1)/2)/(Math.sqrt(df)*betafn(0.5,df/2));
+}
+function regularizedBetaI(x,a,b,iters=200){
+  if(x<=0)return 0;if(x>=1)return 1;
+  let sum=0,term=1;
+  for(let i=0;i<iters;i++){
+    term*=(a+b+i)*x/((a+i)*(i+1));
+    sum+=term/(a+i+1);
+  }
+  return Math.pow(x,a)*Math.pow(1-x,b)/betafn(a,b)*(1/a+sum);
+}
+function tCDF(t,df){
+  const x=df/(df+t*t);
+  return 1-0.5*regularizedBetaI(x,df/2,0.5);
+}
+function tPval(t,df,tails){
+  const p = 1-tCDF(Math.abs(t),df);
+  return tails===2 ? 2*p : p;
+}
+
+let tCritCache={};
+function tCritical(df,alpha,tails){
+  const key=`${df}-${alpha}-${tails}`;
+  if(tCritCache[key])return tCritCache[key];
+  let lo=0,hi=10;
+  const target=tails===2?alpha/2:alpha;
+  for(let i=0;i<80;i++){
+    const mid=(lo+hi)/2;
+    const p=1-tCDF(mid,df);
+    if(p<target)hi=mid;else lo=mid;
+  }
+  tCritCache[key]=(lo+hi)/2;
+  return tCritCache[key];
+}
+
+function setTTail(n){tTails=n;document.getElementById('t-tail-1').classList.toggle('active',n===1);document.getElementById('t-tail-2').classList.toggle('active',n===2);updateT();}
+
+function updateT(){
+  const df=+document.getElementById('sl-tdf').value;
+  const tstat=+document.getElementById('sl-tstat').value;
+  document.getElementById('lbl-tdf').textContent=Math.round(df);
+  document.getElementById('lbl-tstat').textContent=tstat.toFixed(1);
+  const xs=[],ys=[],fillColors=[];
+  const crit=tCritical(df,0.05,tTails);
+  const xs_raw=[];
+  for(let x=-5;x<=5;x+=10/200){xs_raw.push(x);}
+  xs_raw.forEach(x=>{
+    xs.push(x.toFixed(2));
+    ys.push(tPDF(x,df));
+    let inTail=false;
+    if(tTails===1&&x>=Math.abs(tstat))inTail=true;
+    if(tTails===2&&Math.abs(x)>=Math.abs(tstat))inTail=true;
+    fillColors.push(inTail?PINK_FILL:PURPLE_FILL);
+  });
+  const p=tPval(tstat,df,tTails);
+  const sig=p<0.05;
+  const box=document.getElementById('t-pval-box');
+  box.className='pval-box'+(sig?' ':'  warn ');
+  document.getElementById('t-pval').textContent=`p = ${p.toFixed(4)}`;
+  document.getElementById('t-interp').textContent=sig?`유의수준 0.05에서 귀무가설 기각 ✓`:`유의수준 0.05에서 귀무가설 기각 불가`;
+  box.querySelector('.pval-icon').textContent=sig?'🎉':'🤔';
+  document.getElementById('t-mean').textContent='0';
+  document.getElementById('t-var').textContent=df>2?(df/(df-2)).toFixed(2):'∞';
+  document.getElementById('t-crit').textContent=`±${crit.toFixed(3)}`;
+
+  if(charts['c-t'])charts['c-t'].destroy();
+  const ctx=document.getElementById('c-t');
+  charts['c-t']=new Chart(ctx,{
+    type:'line',
+    data:{labels:xs,datasets:[
+      {label:'PDF',data:ys,borderColor:PURPLE,backgroundColor:PURPLE_FILL,fill:true,pointRadius:0,borderWidth:2.5,tension:0.4},
+      {label:'기각역',data:ys.map((y,i)=>{
+        const x=xs_raw[i];
+        if(tTails===1&&x>=Math.abs(tstat))return y;
+        if(tTails===2&&Math.abs(x)>=Math.abs(tstat))return y;
+        return null;
+      }),borderColor:PINK,backgroundColor:PINK_FILL,fill:true,pointRadius:0,borderWidth:0,tension:0.4,spanGaps:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:200},plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8,font:{size:11}}},y:{beginAtZero:true,ticks:{font:{size:11},callback:v=>v.toFixed(2)}}}}
+  });
+}
+
+function fPDF(x,d1,d2){
+  if(x<=0)return 0;
+  const num=Math.pow(d1*x,d1)*Math.pow(d2,d2);
+  const den=Math.pow(d1*x+d2,d1+d2);
+  return Math.sqrt(num/den)/(x*betafn(d1/2,d2/2));
+}
+function regularizedBeta(x,a,b){
+  if(x<=0)return 0;if(x>=1)return 1;
+  let bt=Math.exp(a*Math.log(x)+b*Math.log(1-x)-Math.log(betafn(a,b)));
+  if(x<(a+1)/(a+b+2)){return bt*betaCF(a,b,x)/a;}
+  return 1-bt*betaCF(b,a,1-x)/b;
+}
+function betaCF(a,b,x){
+  const MAXIT=200,EPS=3e-7;
+  let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;
+  if(Math.abs(d)<1e-30)d=1e-30;d=1/d;
+  let h=d;
+  for(let m=1;m<=MAXIT;m++){
+    let m2=2*m,aa=m*(b-m)*x/((qam+m2)*(a+m2));
+    d=1+aa*d;if(Math.abs(d)<1e-30)d=1e-30;
+    c=1+aa/c;if(Math.abs(c)<1e-30)c=1e-30;
+    d=1/d;h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+    d=1+aa*d;if(Math.abs(d)<1e-30)d=1e-30;
+    c=1+aa/c;if(Math.abs(c)<1e-30)c=1e-30;
+    d=1/d;let del=d*c;h*=del;
+    if(Math.abs(del-1)<EPS)break;
+  }
+  return h;
+}
+function fCDF(x,d1,d2){
+  if(x<=0)return 0;
+  return regularizedBeta(d1*x/(d1*x+d2),d1/2,d2/2);
+}
+function fCritical(d1,d2,alpha){
+  let lo=0,hi=20;
+  for(let i=0;i<100;i++){
+    const mid=(lo+hi)/2;
+    if(1-fCDF(mid,d1,d2)<alpha)hi=mid;else lo=mid;
+  }
+  return (lo+hi)/2;
+}
+function updateF(){
+  const d1=+document.getElementById('sl-fd1').value;
+  const d2=+document.getElementById('sl-fd2').value;
+  const fstat=+document.getElementById('sl-fstat').value;
+  document.getElementById('lbl-fd1').textContent=Math.round(d1);
+  document.getElementById('lbl-fd2').textContent=Math.round(d2);
+  document.getElementById('lbl-fstat').textContent=fstat.toFixed(1);
+  const crit=fCritical(d1,d2,0.05);
+  const p=1-fCDF(fstat,d1,d2);
+  const sig=p<0.05;
+  const box=document.getElementById('f-pval-box');
+  box.className='pval-box'+(sig?'':' warn');
+  document.getElementById('f-pval').textContent=`p = ${p.toFixed(4)}`;
+  document.getElementById('f-interp').textContent=sig?`유의수준 0.05에서 귀무가설 기각 ✓`:`유의수준 0.05에서 귀무가설 기각 불가`;
+  box.querySelector('.pval-icon').textContent=sig?'🎉':'🤔';
+  document.getElementById('f-mode').textContent=d1>2?((d1-2)/d1*(d2/(d2+2))).toFixed(2):'0';
+  document.getElementById('f-mean').textContent=d2>2?(d2/(d2-2)).toFixed(2):'∞';
+  document.getElementById('f-crit').textContent=crit.toFixed(3);
+  const xs=[],ys=[];
+  const xmax=Math.max(crit*1.8,fstat*1.4,5);
+  for(let x=0.01;x<=xmax;x+=xmax/250){
+    xs.push(x.toFixed(2));
+    ys.push(fPDF(x,d1,d2));
+  }
+  if(charts['c-f'])charts['c-f'].destroy();
+  const ctx=document.getElementById('c-f');
+  const xsn=[];for(let x=0.01;x<=xmax;x+=xmax/250)xsn.push(x);
+  charts['c-f']=new Chart(ctx,{
+    type:'line',
+    data:{labels:xs,datasets:[
+      {label:'PDF',data:ys,borderColor:PURPLE,backgroundColor:PURPLE_FILL,fill:true,pointRadius:0,borderWidth:2.5,tension:0.3},
+      {label:'기각역',data:ys.map((y,i)=>xsn[i]>=fstat?y:null),borderColor:PINK,backgroundColor:PINK_FILL,fill:true,pointRadius:0,borderWidth:0,tension:0.3,spanGaps:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:200},plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8,font:{size:11}}},y:{beginAtZero:true,ticks:{font:{size:11},callback:v=>v.toFixed(2)}}}}
+  });
+}
+
+function chi2PDF(x,k){
+  if(x<=0)return 0;
+  return Math.pow(x,(k/2-1))*Math.exp(-x/2)/(Math.pow(2,k/2)*gammafn(k/2));
+}
+function chi2CDF(x,k){
+  if(x<=0)return 0;
+  return lowerIncGamma(k/2,x/2)/gammafn(k/2);
+}
+function lowerIncGamma(s,x){
+  let sum=1/s,term=1/s;
+  for(let n=1;n<200;n++){term*=x/(s+n);sum+=term;}
+  return Math.exp(-x)*Math.pow(x,s)*sum;
+}
+function chi2Critical(k,alpha){
+  let lo=0,hi=80;
+  for(let i=0;i<100;i++){
+    const mid=(lo+hi)/2;
+    if(1-chi2CDF(mid,k)<alpha)hi=mid;else lo=mid;
+  }
+  return (lo+hi)/2;
+}
+function updateChi2(){
+  const k=+document.getElementById('sl-k').value;
+  const cs=+document.getElementById('sl-chi2stat').value;
+  document.getElementById('lbl-k').textContent=Math.round(k);
+  document.getElementById('lbl-chi2stat').textContent=cs.toFixed(1);
+  const crit=chi2Critical(k,0.05);
+  const p=1-chi2CDF(cs,k);
+  const sig=p<0.05;
+  const box=document.getElementById('chi2-pval-box');
+  box.className='pval-box'+(sig?'':' warn');
+  document.getElementById('chi2-pval').textContent=`p = ${p.toFixed(4)}`;
+  document.getElementById('chi2-interp').textContent=sig?`유의수준 0.05에서 귀무가설 기각 ✓`:`유의수준 0.05에서 귀무가설 기각 불가`;
+  box.querySelector('.pval-icon').textContent=sig?'🎉':'🤔';
+  document.getElementById('chi2-mean').textContent=Math.round(k);
+  document.getElementById('chi2-var').textContent=2*k;
+  document.getElementById('chi2-crit').textContent=crit.toFixed(2);
+  const xmax=Math.max(crit*1.8,cs*1.4,30);
+  const xs=[],ys=[],xsn=[];
+  for(let x=0.1;x<=xmax;x+=xmax/250){xs.push(x.toFixed(1));ys.push(chi2PDF(x,k));xsn.push(x);}
+  if(charts['c-chi2'])charts['c-chi2'].destroy();
+  const ctx=document.getElementById('c-chi2');
+  charts['c-chi2']=new Chart(ctx,{
+    type:'line',
+    data:{labels:xs,datasets:[
+      {label:'PDF',data:ys,borderColor:TEAL,backgroundColor:'rgba(45,212,191,0.15)',fill:true,pointRadius:0,borderWidth:2.5,tension:0.3},
+      {label:'기각역',data:ys.map((y,i)=>xsn[i]>=cs?y:null),borderColor:PINK,backgroundColor:PINK_FILL,fill:true,pointRadius:0,borderWidth:0,tension:0.3,spanGaps:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:200},plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8,font:{size:11}}},y:{beginAtZero:true,ticks:{font:{size:11},callback:v=>v.toFixed(3)}}}}
+  });
+}
+
+function binomPMF(k,n,p){
+  function logC(n,k){let s=0;for(let i=0;i<k;i++)s+=Math.log(n-i)-Math.log(i+1);return s;}
+  return Math.exp(logC(n,k)+k*Math.log(p)+(n-k)*Math.log(1-p));
+}
+function updateBinom(){
+  const n=+document.getElementById('sl-bn').value;
+  const p=+document.getElementById('sl-bp').value;
+  document.getElementById('lbl-bn').textContent=Math.round(n);
+  document.getElementById('lbl-bp').textContent=p.toFixed(2);
+  const mean=n*p,variance=n*p*(1-p),std=Math.sqrt(variance);
+  const skew=(1-2*p)/Math.sqrt(variance);
+  document.getElementById('b-mean').textContent=mean.toFixed(1);
+  document.getElementById('b-var').textContent=variance.toFixed(2);
+  document.getElementById('b-std').textContent=std.toFixed(2);
+  const mode=Math.floor((n+1)*p);
+  document.getElementById('b-mode').textContent=`최빈값: ${mode}`;
+  document.getElementById('b-skew').textContent=`왜도: ${skew.toFixed(2)}`;
+  document.getElementById('b-info').textContent=n*p>=5&&n*(1-p)>=5?'정규분포 근사 가능 ✓':'정규분포 근사 주의 ⚠';
+  const labels=[],data=[];
+  for(let k=0;k<=n;k++){labels.push(k);data.push(binomPMF(k,n,p));}
+  if(charts['c-binom'])charts['c-binom'].destroy();
+  const ctx=document.getElementById('c-binom');
+  charts['c-binom']=new Chart(ctx,{
+    type:'bar',
+    data:{labels,datasets:[{label:'확률',data,backgroundColor:data.map((_,i)=>i===mode?PINK:PURPLE_FILL),borderColor:data.map((_,i)=>i===mode?PINK:PURPLE),borderWidth:1.5,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:200},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`P(X=${c.label}) = ${c.parsed.y.toFixed(4)}`}}},scales:{x:{ticks:{maxTicksLimit:20,font:{size:10}},grid:{display:false}},y:{beginAtZero:true,ticks:{font:{size:11},callback:v=>v.toFixed(3)}}}}
+  });
+}
+
+updateNormal();
+setTimeout(()=>{updateT();updateF();updateChi2();updateBinom();},300);
+</script>
